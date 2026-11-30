@@ -5,6 +5,14 @@ namespace stemCAT
 {
     public static class CursorAvoidance
     {
+        public static bool ReturnPathClear(Rectangle bounds, Point home, Rectangle work, Point cursor)
+        {
+            Rectangle destination = new Rectangle(home, bounds.Size);
+            if (!work.Contains(destination)) return false;
+            Rectangle corridor = Rectangle.Union(bounds, destination);
+            corridor.Inflate(48, 48);
+            return !corridor.Contains(cursor);
+        }
         public static bool TryTarget(Rectangle bounds, Rectangle work, Point cursor, int gap, out Point target)
         {
             target = bounds.Location;

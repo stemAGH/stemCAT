@@ -71,6 +71,11 @@ func avoidanceTarget(bounds: NSRect, work: NSRect, cursor: NSPoint, gap: CGFloat
     return target == bounds.origin ? nil : target
 }
 
+func returnPathClear(bounds: NSRect, home: NSPoint, work: NSRect, cursor: NSPoint) -> Bool {
+    let destination = NSRect(origin: home, size: bounds.size)
+    return work.contains(destination) && !bounds.union(destination).insetBy(dx: -48, dy: -48).contains(cursor)
+}
+
 final class CompanionPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
@@ -80,6 +85,8 @@ final class CompanionView: NSView {
     weak var owner: AppDelegate?
     var images: [NSImage] = []
     var frameIndex = 0
+    var scootProgress = -1.0
+    var scootReturning = false
     var green = false
     var press: NSPoint?
     var origin = NSPoint.zero
@@ -87,7 +94,23 @@ final class CompanionView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         if green { NSColor.green.setFill(); bounds.fill() }
         guard images.indices.contains(frameIndex) else { return }
+        NSGraphicsContext.saveGraphicsState()
+        if scootProgress >= 0 {
+            let envelope = sin(scootProgress * .pi), bounce = abs(sin(scootProgress * .pi * 3))
+            let transform = NSAffineTransform()
+            transform.translateX(by: bounds.midX, yBy: bounds.midY - bounce * envelope * bounds.height * 0.04)
+            transform.rotate(byDegrees: sin(scootProgress * .pi * 6) * 4 * envelope)
+            transform.scaleX(by: 1 - 0.08 * envelope, yBy: 1 - 0.06 * bounce * envelope)
+            transform.translateX(by: -bounds.midX, yBy: -bounds.midY); transform.concat()
+        }
         images[frameIndex].draw(in: bounds, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: [.interpolation: NSImageInterpolation.high])
+        NSGraphicsContext.restoreGraphicsState()
+        if scootProgress >= 0 {
+            let bubble = NSRect(x: bounds.width * 0.69, y: bounds.height * 0.05, width: bounds.width * 0.26, height: bounds.height * 0.14)
+            NSColor(calibratedRed: 1, green: 0.97, blue: 0.87, alpha: 1).setFill()
+            NSBezierPath(ovalIn: bubble).fill()
+            (scootReturning ? "Hehe!" : "Eep!").draw(at: NSPoint(x: bubble.minX + 8, y: bubble.minY + 4), withAttributes: [.font: NSFont.boldSystemFont(ofSize: bounds.width * 0.045), .foregroundColor: NSColor.black])
+        }
     }
     override func mouseDown(with event: NSEvent) {
         press = NSEvent.mouseLocation
@@ -102,6 +125,7 @@ final class CompanionView: NSView {
         let dx = now.x - first.x, dy = now.y - first.y
         if abs(dx) + abs(dy) > 10 {
             owner?.activity.petting = false
+            owner?.avoidHome = nil
             window?.setFrameOrigin(NSPoint(x: origin.x + dx, y: origin.y + dy))
         }
     }
@@ -126,6 +150,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var avoidTo = NSPoint.zero
     var avoidBegan = 0.0
     var avoidCooldown = 0.0
+    var avoidHome: NSPoint?
+    var returning = false
+    var clearSince = -1.0
     var scale = 1.0
     var activity = Activity(lastInput: ProcessInfo.processInfo.systemUptime)
     var panel: CompanionPanel!
@@ -202,24 +229,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let cursor = NSEvent.mouseLocation
         let enabled = avoidCursor && !menuOpen && view.press == nil && !NSEvent.modifierFlags.contains(.shift)
         let nearby = panel.frame.insetBy(dx: -24, dy: -24).contains(cursor)
-        if !enabled { avoidFrom = nil }
+        let work = (panel.screen ?? NSScreen.main)?.visibleFrame
+        if !enabled { avoidFrom = nil; returning = false; clearSince = -1 }
+        let clear = avoidHome.map { home in work.map { returnPathClear(bounds: panel.frame, home: home, work: $0, cursor: cursor) } ?? false } ?? false
+        if !clear { clearSince = -1; if returning { avoidFrom = nil; returning = false } }
         if enabled && avoidFrom == nil && now >= avoidCooldown && nearby && NSEvent.pressedMouseButtons == 0 {
-            let screen = panel.screen ?? NSScreen.main
-            if let work = screen?.visibleFrame, let target = avoidanceTarget(bounds: panel.frame, work: work, cursor: cursor) {
-                avoidFrom = panel.frame.origin; avoidTo = target; avoidBegan = now; avoidCooldown = now + 0.8
+            if let work = work, let target = avoidanceTarget(bounds: panel.frame, work: work, cursor: cursor) {
+                if avoidHome == nil { avoidHome = panel.frame.origin }
+                avoidFrom = panel.frame.origin; avoidTo = target; avoidBegan = now; avoidCooldown = now + 0.8; returning = false
+            }
+        }
+        if enabled && avoidFrom == nil && clear && NSEvent.pressedMouseButtons == 0 {
+            if clearSince < 0 { clearSince = now }
+            if now - clearSince >= 1.2, let home = avoidHome {
+                avoidFrom = panel.frame.origin; avoidTo = home; avoidBegan = now; returning = true
             }
         }
         panel.ignoresMouseEvents = clickThrough || (enabled && (nearby || avoidFrom != nil))
+        let wasMoving = view.scootProgress >= 0
+        view.scootProgress = -1
         if let from = avoidFrom {
-            let t = min(1, (now - avoidBegan) / 0.28), ease = 1 - pow(1 - t, 3)
+            let t = min(1, (now - avoidBegan) / (returning ? 0.6 : 0.42)), ease = t * t * (3 - 2 * t)
             panel.setFrameOrigin(NSPoint(x: from.x + (avoidTo.x - from.x) * ease, y: from.y + (avoidTo.y - from.y) * ease))
-            if t >= 1 { avoidFrom = nil; savePosition() }
+            view.scootProgress = t; view.scootReturning = returning
+            if t >= 1 { avoidFrom = nil; view.scootProgress = -1; clearSince = -1; if returning { avoidHome = nil; returning = false } }
         }
+        if wasMoving || view.scootProgress >= 0 { view.needsDisplay = true }
     }
+
     func menuWillOpen(_ menu: NSMenu) { menuOpen = true; avoidFrom = nil }
     func menuDidClose(_ menu: NSMenu) { menuOpen = false }
     @objc func toggleAvoidance(_ sender: Any?) {
-        avoidCursor.toggle(); defaults.set(avoidCursor, forKey: "avoidCursor")
+        avoidCursor.toggle(); if !avoidCursor { avoidHome = nil }; defaults.set(avoidCursor, forKey: "avoidCursor")
         updateAvoidance(ProcessInfo.processInfo.systemUptime); refreshMenu()
     }
 
@@ -298,9 +339,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func moveToCorner(_ sender: Any?) {
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? NSScreen.main else { return }
         let f = screen.visibleFrame
+        avoidHome = nil; avoidFrom = nil
         panel.setFrameOrigin(NSPoint(x: f.maxX - panel.frame.width - 20, y: f.minY + 15)); if sender != nil { savePosition() }
     }
-    func savePosition() { guard panel != nil else { return }; defaults.set(panel.frame.minX, forKey: "x"); defaults.set(panel.frame.minY, forKey: "y") }
+    func savePosition() { guard panel != nil else { return }; let home = avoidHome ?? panel.frame.origin; defaults.set(home.x, forKey: "x"); defaults.set(home.y, forKey: "y") }
     @objc func toggleClickThrough(_ sender: Any?) { clickThrough.toggle(); updateAvoidance(ProcessInfo.processInfo.systemUptime); refreshMenu() }
     @objc func toggleGreen(_ sender: Any?) { view.green.toggle(); defaults.set(view.green, forKey: "green"); view.needsDisplay = true; refreshMenu() }
     @objc func requestKeyboard(_ sender: Any?) {
@@ -348,6 +390,8 @@ func selfTest() throws {
     precondition(work.contains(NSRect(origin: target, size: bounds.size)))
     precondition(!NSRect(origin: target, size: bounds.size).insetBy(dx: -30, dy: -30).contains(pointer))
     precondition(avoidanceTarget(bounds: work, work: work, cursor: NSPoint(x: -900, y: 300)) == nil)
+    precondition(!returnPathClear(bounds: bounds, home: NSPoint(x: -1200, y: -170), work: work, cursor: NSPoint(x: -800, y: -70)))
+    precondition(returnPathClear(bounds: bounds, home: NSPoint(x: -1200, y: -170), work: work, cursor: NSPoint(x: -1700, y: 600)))
     print("Catalog, palette atlases, activity-state and cursor-avoidance checks passed.")
 }
 

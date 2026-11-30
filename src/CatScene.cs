@@ -56,6 +56,8 @@ namespace stemCAT
         public float PixelScale = 1f;
         public PointF MouseNorm;
         public bool Petting;
+        public float ScootProgress = -1;
+        public bool ScootReturning;
         public PointF PetPoint;
 
         // animation state
@@ -75,7 +77,7 @@ namespace stemCAT
         {
             get
             {
-                if (Petting || held.Count > 0 || Now - lastInput < 0.8 || Now - shakeStart < 0.8 ||
+                if (ScootProgress >= 0 || Petting || held.Count > 0 || Now - lastInput < 0.8 || Now - shakeStart < 0.8 ||
                     Now - blinkStart < 0.5 || GlitchNow) return 16;
                 return mode == CatMode.Sleep ? 125 : mode == CatMode.Daydream ? 100 : 66;
             }
@@ -369,6 +371,7 @@ namespace stemCAT
                 }
                 else if (Now - lastTime[s] < 0.6) t = Off(KeyCenter(lastVk[s], s), 0, -12);
                 else t = Rest(s);
+                if (ScootProgress >= 0) t = P(s == 0 ? 108 : 212, 135 + (float)Math.Sin(ScootProgress * Math.PI * 6 + s * Math.PI) * 18);
                 float speed = !awake ? 5f : onMouse ? 22f : 30f;
                 paw[s] = Approach(paw[s], t, speed, dt);
                 squash[s] = Approach(squash[s], sq, 45f, dt);
@@ -613,6 +616,31 @@ namespace stemCAT
 
         // ---------------------------------------------------------------- drawing
         public void Draw(Graphics g)
+        {
+            GraphicsState pose = g.Save();
+            if (ScootProgress >= 0)
+            {
+                float envelope = (float)Math.Sin(ScootProgress * Math.PI);
+                float bounce = (float)Math.Abs(Math.Sin(ScootProgress * Math.PI * 3));
+                g.TranslateTransform(160, 120 - bounce * 9 * envelope);
+                g.RotateTransform((float)Math.Sin(ScootProgress * Math.PI * 6) * 4 * envelope);
+                g.ScaleTransform(1 - 0.08f * envelope, 1 - 0.06f * bounce * envelope);
+                g.TranslateTransform(-160, -120);
+            }
+            DrawCharacter(g);
+            g.Restore(pose);
+            if (ScootProgress >= 0)
+            {
+                using (SolidBrush bubble = new SolidBrush(Color.FromArgb(245, 255, 248, 222)))
+                using (Font font = new Font("Segoe UI", 12, FontStyle.Bold))
+                {
+                    g.FillEllipse(bubble, 222, 12, 82, 32);
+                    g.DrawString(ScootReturning ? "Hehe!" : "Eep!", font, Brushes.Black, 234, 17);
+                }
+            }
+        }
+
+        void DrawCharacter(Graphics g)
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;

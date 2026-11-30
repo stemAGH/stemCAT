@@ -20,6 +20,12 @@ class InteractionChecks {
       moved.Inflate(30,30); Require(!moved.Contains(cursor), "Destination blocks cursor"); count++;
      }
     }
+  Rectangle away = new Rectangle(600,200,320,240), screen = new Rectangle(0,0,1920,1080);
+  Point home = new Point(100,200);
+  Require(!CursorAvoidance.ReturnPathClear(away,home,screen,new Point(200,300)), "Returning over home cursor");
+  Require(!CursorAvoidance.ReturnPathClear(away,home,screen,new Point(500,300)), "Returning through cursor");
+  Require(CursorAvoidance.ReturnPathClear(away,home,screen,new Point(1200,700)), "Clear return blocked");
+  Require(!CursorAvoidance.ReturnPathClear(away,new Point(-100,0),screen,new Point(1200,700)), "Offscreen home");
   Point unused;
   Require(!CursorAvoidance.TryTarget(new Rectangle(0,0,500,500),new Rectangle(0,0,200,200),Point.Empty,60,out unused), "Oversized window");
   Require(!CursorAvoidance.TryTarget(new Rectangle(0,0,320,240),new Rectangle(0,0,320,240),new Point(160,120),60,out unused), "No space fallback");
@@ -28,7 +34,8 @@ class InteractionChecks {
   Require(scene.Mode == CatMode.Sleep && scene.FrameInterval == 125, "Sleep cadence");
   scene.KeyDown(65); scene.Update(51.01);
   Require(scene.Mode == CatMode.Awake && scene.FrameInterval == 16, "Input did not wake scene");
-  scene.KeyUp(65);
+  scene.KeyUp(65); scene.ScootProgress = 0.4f;
+  Require(scene.FrameInterval == 16, "Scoot cadence");
   // Exercise native buffer lifetime and premultiplied transparency, including drawing after clear.
   using (LayeredSurface warm = new LayeredSurface(320,240)) {}
   int before = GetGuiResources(Process.GetCurrentProcess().Handle,0);

@@ -24,7 +24,9 @@ namespace stemCAT
         LayeredSurface surface;
         double nextFrame, avoidStarted, avoidCooldown;
         Point avoidFrom, avoidTarget;
-        bool avoiding, avoidancePassThrough;
+        bool avoiding, returning, avoidancePassThrough;
+        Point? avoidHome;
+        double clearSince = -1;
         Icon appIcon;
 
         IntPtr kbHook = IntPtr.Zero, msHook = IntPtr.Zero;
@@ -73,6 +75,7 @@ namespace stemCAT
 
         public void SnapTo(string where)
         {
+            avoidHome = null; avoiding = false;
             Size sz = PixelSize;
             Rectangle wa = Screen.FromPoint(new Point(Left + sz.Width / 2, Top + sz.Height / 2)).WorkingArea;
             int m = 16, x, y;
@@ -266,7 +269,7 @@ namespace stemCAT
 
             scene.Update(t);
             timer.Interval = avoiding || scene.FrameInterval == 16 ? 16 : 33;
-            if (t >= nextFrame || (scene.FrameInterval == 16 && nextFrame - t > 0.016))
+            if (avoiding || t >= nextFrame || (scene.FrameInterval == 16 && nextFrame - t > 0.016))
             {
                 RenderFrame();
                 nextFrame = t + scene.FrameInterval / 1000.0;
@@ -283,28 +286,42 @@ namespace stemCAT
         {
             bool enabled = AvoidanceEnabled;
             Rectangle nearby = Bounds; nearby.Inflate(24, 24);
-            if (!enabled) avoiding = false;
+            Rectangle work = Screen.FromRectangle(Bounds).WorkingArea;
+            if (!enabled) { avoiding = false; returning = false; clearSince = -1; }
+            bool clear = avoidHome.HasValue && CursorAvoidance.ReturnPathClear(Bounds, avoidHome.Value, work, cursor);
+            if (!clear) { clearSince = -1; if (returning) { avoiding = false; returning = false; } }
             if (enabled && !avoiding && now >= avoidCooldown && nearby.Contains(cursor) && MouseButtons == MouseButtons.None)
             {
-                Rectangle work = Screen.FromRectangle(Bounds).WorkingArea;
                 if (CursorAvoidance.TryTarget(Bounds, work, cursor, 60, out avoidTarget))
                 {
-                    avoiding = true; avoidStarted = now; avoidFrom = Location; avoidCooldown = now + 0.8;
+                    if (!avoidHome.HasValue) avoidHome = Location;
+                    avoiding = true; returning = false; avoidStarted = now; avoidFrom = Location; avoidCooldown = now + 0.8;
+                    scene.Poke();
                 }
             }
-            // Let an immediate click reach the underlying app, even before the slide completes.
+            if (enabled && !avoiding && clear && MouseButtons == MouseButtons.None)
+            {
+                if (clearSince < 0) clearSince = now;
+                if (now - clearSince >= 1.2)
+                {
+                    avoidFrom = Location; avoidTarget = avoidHome.Value; avoidStarted = now;
+                    avoiding = true; returning = true; scene.Poke();
+                }
+            }
             bool pass = enabled && (avoiding || nearby.Contains(cursor));
             if (pass != avoidancePassThrough) { avoidancePassThrough = pass; ApplyClickThrough(); }
+            scene.ScootProgress = -1;
             if (!avoiding) return;
-            double t = Math.Min(1, (now - avoidStarted) / 0.28);
-            double ease = 1 - Math.Pow(1 - t, 3);
-            Point pos = new Point((int)Math.Round(avoidFrom.X + (avoidTarget.X - avoidFrom.X) * ease),
+            double t = Math.Min(1, (now - avoidStarted) / (returning ? 0.6 : 0.42));
+            double ease = t * t * (3 - 2 * t);
+            Location = new Point((int)Math.Round(avoidFrom.X + (avoidTarget.X - avoidFrom.X) * ease),
                 (int)Math.Round(avoidFrom.Y + (avoidTarget.Y - avoidFrom.Y) * ease));
-            Location = pos;
+            scene.ScootProgress = (float)t; scene.ScootReturning = returning;
             if (t >= 1)
             {
-                avoiding = false;
-                settings.HasPosition = true; settings.X = Left; settings.Y = Top;
+                avoiding = false; scene.ScootProgress = -1; clearSince = -1;
+                if (returning) { avoidHome = null; returning = false; }
+                // The temporary escape spot must not replace the user's saved home.
             }
         }
 
@@ -345,7 +362,7 @@ namespace stemCAT
             }
             else if (!settings.LockPosition)
             {
-                dragging = true;
+                dragging = true; avoidHome = null;
             }
             Capture = true;
         }
@@ -357,7 +374,7 @@ namespace stemCAT
             if (petting && !settings.LockPosition && (e.Button & MouseButtons.Left) != 0)
             {
                 int mdx = Cursor.Position.X - pressPoint.X, mdy = Cursor.Position.Y - pressPoint.Y;
-                if (mdx * mdx + mdy * mdy > 18 * 18) { petting = false; scene.Petting = false; dragging = true; }
+                if (mdx * mdx + mdy * mdy > 18 * 18) { petting = false; scene.Petting = false; dragging = true; avoidHome = null; }
             }
             if (dragging)
                 Location = new Point(Cursor.Position.X - dragOffset.X, Cursor.Position.Y - dragOffset.Y);
@@ -536,7 +553,9 @@ namespace stemCAT
         public void ApplyAll()
         {
             SyncScene();
-            avoiding = false; avoidancePassThrough = false; nextFrame = 0;
+            avoiding = false; returning = false; clearSince = -1; scene.ScootProgress = -1;
+            if (!settings.AvoidCursor) avoidHome = null;
+            avoidancePassThrough = false; nextFrame = 0;
             Size = PixelSize;
             ApplyClickThrough();
             if (appIcon != null)

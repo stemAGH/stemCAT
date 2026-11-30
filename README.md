@@ -7,7 +7,7 @@
 Twelve characters. Custom colours. A tiny keyboard of their own.
 Available for Windows, with an early native macOS beta. No account, subscription, or network connection is required.
 
-[**Download for Windows**](https://github.com/stemAGH/stemCAT/releases/latest/download/stemCAT.exe) · [**Mac beta**](https://github.com/stemAGH/stemCAT/releases/tag/mac-v2.2.0-beta.2) · [All releases](https://github.com/stemAGH/stemCAT/releases) · [Report an issue](https://github.com/stemAGH/stemCAT/issues)
+[**Download for Windows**](https://github.com/stemAGH/stemCAT/releases/latest/download/stemCAT.exe) · [**Mac beta**](https://github.com/stemAGH/stemCAT/releases/tag/mac-v2.2.1-beta.3) · [All releases](https://github.com/stemAGH/stemCAT/releases) · [Report an issue](https://github.com/stemAGH/stemCAT/issues)
 
 ![Animated stemCAT demo: typing, moving away from the pointer, and sleeping](docs/demo.gif)
 
@@ -30,7 +30,7 @@ The executable is currently unsigned, so Windows may show an unknown-publisher o
 
 ## macOS beta
 
-[**Download the Mac beta**](https://github.com/stemAGH/stemCAT/releases/tag/mac-v2.2.0-beta.2) · [Mac beta details and limitations](macos/RELEASE.md)
+[**Download the Mac beta**](https://github.com/stemAGH/stemCAT/releases/tag/mac-v2.2.1-beta.3) · [Mac beta details and limitations](macos/RELEASE.md)
 
 The universal Mac app targets **macOS 12+**, on Apple silicon and Intel. Extract the ZIP, move `stemCAT.app` to Applications, and launch it. Use its **stemCAT menu-bar item** to choose a character, colour preset, size, opacity, or click-through mode.
 
@@ -63,7 +63,7 @@ The companion stays above ordinary desktop windows. Drag it to a convenient spot
 
 ## Stays out of your way
 
-**Avoid cursor is on by default**, for every character on Windows and macOS. Bring the pointer near the companion and it slides to a nearby clear spot within the screen's working area. Clicks pass through during the move, and a short cooldown prevents constant hopping. It stays at its new position.
+**Avoid cursor is on by default**, for every character on Windows and macOS. Bring the pointer near the companion and it slides to a nearby clear spot within the screen's working area. Clicks pass through during the move, and a short cooldown prevents constant hopping. After the cursor has been clear of its home and return path for 1.2 seconds, it hops back to its original spot. A bouncy wobble, alternating paw gesture (Windows), and “Eep!” / “Hehe!” bubbles make the dodge playful. Hold Shift to pause; dragging sets a new home.
 
 Hold **Shift** to pause avoidance while petting, dragging, or opening the character menu. You can disable **Avoid cursor** from the tray/menu-bar menu (or Windows Settings). Windows **Lock position** also pauses avoidance. Manual click-through remains independent; turn it off to interact with the character. If the character is too large to move clear, temporary click-through still lets clicks reach the app underneath.
 
