@@ -73,7 +73,9 @@ func avoidanceTarget(bounds: NSRect, work: NSRect, cursor: NSPoint, gap: CGFloat
 
 func returnPathClear(bounds: NSRect, home: NSPoint, work: NSRect, cursor: NSPoint) -> Bool {
     let destination = NSRect(origin: home, size: bounds.size)
-    return work.contains(destination) && !bounds.union(destination).insetBy(dx: -48, dy: -48).contains(cursor)
+    let visible = work.intersection(destination)
+    return visible.width >= min(60, bounds.width) && visible.height >= min(60, bounds.height)
+        && !bounds.union(destination).insetBy(dx: -48, dy: -48).contains(cursor)
 }
 
 final class CompanionPanel: NSPanel {
@@ -392,6 +394,8 @@ func selfTest() throws {
     precondition(avoidanceTarget(bounds: work, work: work, cursor: NSPoint(x: -900, y: 300)) == nil)
     precondition(!returnPathClear(bounds: bounds, home: NSPoint(x: -1200, y: -170), work: work, cursor: NSPoint(x: -800, y: -70)))
     precondition(returnPathClear(bounds: bounds, home: NSPoint(x: -1200, y: -170), work: work, cursor: NSPoint(x: -1700, y: 600)))
+    precondition(returnPathClear(bounds: NSRect(x: 1250, y: 785, width: 320, height: 240), home: NSPoint(x: 1603, y: 785), work: NSRect(x: 0, y: 0, width: 1920, height: 1032), cursor: NSPoint(x: 900, y: 300)))
+    precondition(!returnPathClear(bounds: bounds, home: NSPoint(x: 2000, y: 2000), work: work, cursor: NSPoint(x: -1700, y: 600)))
     print("Catalog, palette atlases, activity-state and cursor-avoidance checks passed.")
 }
 

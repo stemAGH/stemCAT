@@ -12,10 +12,12 @@ The beta uses pre-rendered poses from the Windows artwork. It does not yet offer
 
 Build checks verify both architectures, code-signature integrity, every character/palette atlas, and activity-state logic. Real-Mac testing of the overlay, permissions, multiple displays, and input hooks is still needed.
 
-## New in beta 3
+## New in beta 4
 
 All characters now move away from nearby pointers. Hold Shift to pet, drag, or open the character menu, or switch off Avoid cursor in the menu bar. Click-through remains available independently.
 
 Licensed under GPL-3.0-only. The license is included in the app bundle and the repository. Corresponding source is available in this release's source archives; see the README for build instructions.
 
 The companion now returns home after the pointer clears its return path for 1.2 seconds, with a playful hop, wobble and reaction bubble on both trips. Dragging establishes a new home.
+
+Fixed return-home getting stuck when the original position slightly overlaps a screen edge.

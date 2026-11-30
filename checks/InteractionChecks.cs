@@ -25,7 +25,9 @@ class InteractionChecks {
   Require(!CursorAvoidance.ReturnPathClear(away,home,screen,new Point(200,300)), "Returning over home cursor");
   Require(!CursorAvoidance.ReturnPathClear(away,home,screen,new Point(500,300)), "Returning through cursor");
   Require(CursorAvoidance.ReturnPathClear(away,home,screen,new Point(1200,700)), "Clear return blocked");
-  Require(!CursorAvoidance.ReturnPathClear(away,new Point(-100,0),screen,new Point(1200,700)), "Offscreen home");
+  Require(!CursorAvoidance.ReturnPathClear(away,new Point(-400,0),screen,new Point(1200,700)), "Offscreen home");
+  Require(CursorAvoidance.ReturnPathClear(new Rectangle(1250,785,320,240),new Point(1603,785),new Rectangle(0,0,1920,1032),new Point(900,300)), "Three-pixel home overhang prevents return");
+  Require(CursorAvoidance.ReturnPathClear(new Rectangle(-1500,200,320,240),new Point(-1930,200),new Rectangle(-1920,0,1536,912),new Point(-800,700)), "Negative-monitor home overhang prevents return");
   Point unused;
   Require(!CursorAvoidance.TryTarget(new Rectangle(0,0,500,500),new Rectangle(0,0,200,200),Point.Empty,60,out unused), "Oversized window");
   Require(!CursorAvoidance.TryTarget(new Rectangle(0,0,320,240),new Rectangle(0,0,320,240),new Point(160,120),60,out unused), "No space fallback");

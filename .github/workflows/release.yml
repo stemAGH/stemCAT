@@ -65,7 +65,7 @@ jobs:
           @'
           Download stemCAT.exe below and double-click it to run. This is a portable Windows app, not a setup installer.
 
-          New: playful dodge reactions and automatic return home after the cursor clears. Cursor avoidance for every character (hold Shift to interact), smoother idle/paw animation, adaptive redraw and reusable drawing buffers.
+          Fixed: companions now return to their original position even if it slightly overlaps a screen edge. Includes playful dodge reactions and automatic return home after the cursor clears. Cursor avoidance for every character (hold Shift to interact), smoother idle/paw animation, adaptive redraw and reusable drawing buffers.
 
           Includes twelve characters, keyboard and mouse reactions, idle/sleep animations, custom colours, click-through, privacy mode, and green-screen capture.
 

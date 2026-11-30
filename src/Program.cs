@@ -10,8 +10,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("stemCAT")]
 [assembly: AssemblyDescription("A small cat that lives on your desktop and types along with you.")]
 [assembly: AssemblyProduct("stemCAT")]
-[assembly: AssemblyVersion("2.2.1.0")]
-[assembly: AssemblyFileVersion("2.2.1.0")]
+[assembly: AssemblyVersion("2.2.2.0")]
+[assembly: AssemblyFileVersion("2.2.2.0")]
 
 namespace stemCAT
 {

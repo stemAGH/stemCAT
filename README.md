@@ -7,7 +7,7 @@
 Twelve characters. Custom colours. A tiny keyboard of their own.
 Available for Windows, with an early native macOS beta. No account, subscription, or network connection is required.
 
-[**Download for Windows**](https://github.com/stemAGH/stemCAT/releases/latest/download/stemCAT.exe) · [**Mac beta**](https://github.com/stemAGH/stemCAT/releases/tag/mac-v2.2.1-beta.3) · [All releases](https://github.com/stemAGH/stemCAT/releases) · [Report an issue](https://github.com/stemAGH/stemCAT/issues)
+[**Download for Windows**](https://github.com/stemAGH/stemCAT/releases/latest/download/stemCAT.exe) · [**Mac beta**](https://github.com/stemAGH/stemCAT/releases/tag/mac-v2.2.2-beta.4) · [All releases](https://github.com/stemAGH/stemCAT/releases) · [Report an issue](https://github.com/stemAGH/stemCAT/issues)
 
 ![Animated stemCAT demo: typing, moving away from the pointer, and sleeping](docs/demo.gif)
 
@@ -30,7 +30,7 @@ The executable is currently unsigned, so Windows may show an unknown-publisher o
 
 ## macOS beta
 
-[**Download the Mac beta**](https://github.com/stemAGH/stemCAT/releases/tag/mac-v2.2.1-beta.3) · [Mac beta details and limitations](macos/RELEASE.md)
+[**Download the Mac beta**](https://github.com/stemAGH/stemCAT/releases/tag/mac-v2.2.2-beta.4) · [Mac beta details and limitations](macos/RELEASE.md)
 
 The universal Mac app targets **macOS 12+**, on Apple silicon and Intel. Extract the ZIP, move `stemCAT.app` to Applications, and launch it. Use its **stemCAT menu-bar item** to choose a character, colour preset, size, opacity, or click-through mode.
 

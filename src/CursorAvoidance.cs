@@ -8,7 +8,9 @@ namespace stemCAT
         public static bool ReturnPathClear(Rectangle bounds, Point home, Rectangle work, Point cursor)
         {
             Rectangle destination = new Rectangle(home, bounds.Size);
-            if (!work.Contains(destination)) return false;
+            // Match restored/manual positions: a small overhang must not strand the companion.
+            Rectangle visible = Rectangle.Intersect(work, destination);
+            if (visible.Width < Math.Min(60, bounds.Width) || visible.Height < Math.Min(60, bounds.Height)) return false;
             Rectangle corridor = Rectangle.Union(bounds, destination);
             corridor.Inflate(48, 48);
             return !corridor.Contains(cursor);
