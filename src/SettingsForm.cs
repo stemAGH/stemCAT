@@ -23,7 +23,7 @@ namespace stemCAT
 
         ComboBox coatBox, sizeBox, charBox, posBox;
         TextBox nameBox;
-        CheckBox chkPoints, chkStripes, chkPatches, chkWhitePaws, chkClick, chkPrivacy, chkGreen, chkStartup, chkPops, chkFlip, chkLock;
+        CheckBox chkPoints, chkStripes, chkPatches, chkWhitePaws, chkClick, chkPrivacy, chkGreen, chkStartup, chkPops, chkFlip, chkLock, chkAvoid;
         TrackBar opacity;
         Label opLabel;
         readonly List<KeyValuePair<Button, Func<Color>>> swatches = new List<KeyValuePair<Button, Func<Color>>>();
@@ -215,6 +215,8 @@ namespace stemCAT
             row2.Controls.Add(chkLock);
             win.Controls.Add(row2);
 
+            chkAvoid = Check("Avoid cursor (hold Shift to pet, drag or right-click)", delegate { s.AvoidCursor = chkAvoid.Checked; Changed(false); });
+            win.Controls.Add(chkAvoid);
             chkClick = Check("Click-through lock  (Ctrl+Alt+L)", delegate { s.ClickThrough = chkClick.Checked; Changed(false); });
             chkPrivacy = Check("Privacy mode: show only left / right paw  (Ctrl+Alt+P)", delegate { s.Privacy = chkPrivacy.Checked; Changed(false); });
             chkGreen = Check("Green screen background (for OBS / streaming chroma key)", delegate { s.GreenScreen = chkGreen.Checked; Changed(false); });
@@ -263,6 +265,7 @@ namespace stemCAT
             sizeBox.SelectedIndex = si;
             opacity.Value = Math.Max(opacity.Minimum, Math.Min(opacity.Maximum, s.Opacity));
             opLabel.Text = opacity.Value + "%";
+            chkAvoid.Checked = s.AvoidCursor;
             chkClick.Checked = s.ClickThrough; chkPrivacy.Checked = s.Privacy; chkGreen.Checked = s.GreenScreen;
             chkStartup.Checked = getStartup();
             chkPops.Checked = s.KeyPops; chkFlip.Checked = s.FlipKeyboard; chkLock.Checked = s.LockPosition;

@@ -63,11 +63,23 @@ namespace stemCAT
         readonly float[] squash = new float[2];
         PointF mousePos;
         float bodyDy, headDy, eyeOpen = 1f, tilt, dil = 1f, tailBlend, blush;
-        PointF look;
+        PointF look, idleGaze = new PointF(0, -1.8f);
+        double nextGaze;
         double blinkStart = -10, nextBlink = 2.5, shakeStart = -99, nextZ, nextHeart, nextGlitch = 4, glitchUntil = -1;
         CatMode mode = CatMode.Awake;
         readonly List<Particle> parts = new List<Particle>();
         readonly Random rnd = new Random();
+
+        // Keep input responsive while rendering quiet scenes less often.
+        public int FrameInterval
+        {
+            get
+            {
+                if (Petting || held.Count > 0 || Now - lastInput < 0.8 || Now - shakeStart < 0.8 ||
+                    Now - blinkStart < 0.5 || GlitchNow) return 16;
+                return mode == CatMode.Sleep ? 125 : mode == CatMode.Daydream ? 100 : 66;
+            }
+        }
 
         public CatMode Mode { get { return mode; } }
         public bool GlitchNow { get { return Char.Glitch && Now < glitchUntil; } }
@@ -357,15 +369,15 @@ namespace stemCAT
                 }
                 else if (Now - lastTime[s] < 0.6) t = Off(KeyCenter(lastVk[s], s), 0, -12);
                 else t = Rest(s);
-                float speed = !awake ? 6f : onMouse ? 60f : 38f;
+                float speed = !awake ? 5f : onMouse ? 22f : 30f;
                 paw[s] = Approach(paw[s], t, speed, dt);
                 squash[s] = Approach(squash[s], sq, 45f, dt);
             }
 
-            float breathe = (float)Math.Sin(Now * (mode == CatMode.Sleep ? 1.7 : 2.3));
+            float breathe = (float)Math.Sin(Now * (mode == CatMode.Sleep ? 1.05 : 1.65));
             float bob = Char.Float ? (float)Math.Sin(Now * 2.2) * 3f : 0f;
             float bTarget = (mode == CatMode.Daydream ? -5f : mode == CatMode.Sleep ? 5f + breathe * 1.3f : breathe * 0.6f) + bob;
-            float hTarget = (mode == CatMode.Daydream ? -7f : mode == CatMode.Sleep ? 9f + breathe : (Petting ? -3f : 0f)) + bob;
+            float hTarget = (mode == CatMode.Daydream ? -7f : mode == CatMode.Sleep ? 9f + breathe : (Petting ? -3f : breathe * 0.35f)) + bob;
             bodyDy = Approach(bodyDy, bTarget, 5f, dt);
             headDy = Approach(headDy, hTarget, 6f, dt);
             tailBlend = Approach(tailBlend, mode == CatMode.Sleep ? 1f : 0f, 2.5f, dt);
@@ -387,7 +399,15 @@ namespace stemCAT
             eyeOpen = (mode == CatMode.Sleep) ? Approach(eyeOpen, 0f, 4f, dt) : openTarget;
 
             PointF lk; float dl;
-            if (mode == CatMode.Daydream) { lk = P(0, -1.8f); dl = 1.35f; }
+            if (mode == CatMode.Daydream)
+            {
+                if (Now > nextGaze)
+                {
+                    idleGaze = P((float)(rnd.NextDouble() * 4 - 2), -1f - (float)rnd.NextDouble() * 2);
+                    nextGaze = Now + 3 + rnd.NextDouble() * 5;
+                }
+                lk = idleGaze; dl = 1.2f;
+            }
             else if (mode == CatMode.Sleep) { lk = P(0, 0); dl = 1f; }
             else
             {
@@ -400,7 +420,7 @@ namespace stemCAT
             look = Approach(look, lk, 14f, dt);
             dil = Approach(dil, dl, 7f, dt);
 
-            float tt = 0;
+            float tt = mode == CatMode.Daydream ? idleGaze.X * 1.2f : 0;
             if (Petting)
             {
                 float side = Math.Max(-1f, Math.Min(1f, (PetPoint.X - 160f) / 45f));

@@ -7,6 +7,7 @@ if [[ ! -f "$assets/characters.json" ]]; then
   exit 1
 fi
 mkdir -p dist/stemCAT.app/Contents/{MacOS,Resources/Characters} dist/icon.iconset
+cp LICENSE dist/stemCAT.app/Contents/Resources/LICENSE
 cp macos/Info.plist dist/stemCAT.app/Contents/Info.plist
 cp "$assets/"*.png "$assets/characters.json" dist/stemCAT.app/Contents/Resources/Characters/
 for arch in arm64 x86_64; do

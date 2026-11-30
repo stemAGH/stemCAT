@@ -21,7 +21,10 @@ namespace stemCAT
         readonly Timer timer = new Timer();
         readonly NotifyIcon tray = new NotifyIcon();
         readonly ContextMenuStrip menu = new ContextMenuStrip();
-        Bitmap frame;
+        LayeredSurface surface;
+        double nextFrame, avoidStarted, avoidCooldown;
+        Point avoidFrom, avoidTarget;
+        bool avoiding, avoidancePassThrough;
         Icon appIcon;
 
         IntPtr kbHook = IntPtr.Zero, msHook = IntPtr.Zero;
@@ -191,7 +194,16 @@ namespace stemCAT
                     int msg = wParam.ToInt32();
                     switch (msg)
                     {
-                        case Native.WM_MOUSEMOVE: scene.MouseMoved(); break;
+                        case Native.WM_MOUSEMOVE:
+                            scene.MouseMoved();
+                            if (AvoidanceEnabled)
+                            {
+                                Native.MSLLHOOKSTRUCT move = (Native.MSLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(Native.MSLLHOOKSTRUCT));
+                                Rectangle near = Bounds; near.Inflate(24, 24);
+                                bool pass = avoiding || near.Contains(move.pt.X, move.pt.Y);
+                                if (pass != avoidancePassThrough) { avoidancePassThrough = pass; ApplyClickThrough(); }
+                            }
+                            break;
                         case Native.WM_LBUTTONDOWN: scene.MouseButton(0, true); break;
                         case Native.WM_LBUTTONUP: scene.MouseButton(0, false); break;
                         case Native.WM_RBUTTONDOWN: scene.MouseButton(1, true); break;
@@ -229,6 +241,7 @@ namespace stemCAT
             double t = clock.Elapsed.TotalSeconds;
             float sc = settings.Scale;
             Point c = Cursor.Position;
+            UpdateAvoidance(t, c);
             scene.Cursor = new PointF((c.X - Left) / sc, (c.Y - Top) / sc);
             scene.PixelScale = sc;
             Rectangle sb = Screen.FromPoint(c).Bounds;
@@ -252,48 +265,65 @@ namespace stemCAT
             }
 
             scene.Update(t);
-            RenderFrame();
+            timer.Interval = avoiding || scene.FrameInterval == 16 ? 16 : 33;
+            if (t >= nextFrame || (scene.FrameInterval == 16 && nextFrame - t > 0.016))
+            {
+                RenderFrame();
+                nextFrame = t + scene.FrameInterval / 1000.0;
+            }
+        }
+
+        bool AvoidanceEnabled
+        {
+            get { return settings.AvoidCursor && !settings.LockPosition && !dragging && !petting &&
+                !menu.Visible && (settingsForm == null || !settingsForm.Visible) && (ModifierKeys & Keys.Shift) == 0; }
+        }
+
+        void UpdateAvoidance(double now, Point cursor)
+        {
+            bool enabled = AvoidanceEnabled;
+            Rectangle nearby = Bounds; nearby.Inflate(24, 24);
+            if (!enabled) avoiding = false;
+            if (enabled && !avoiding && now >= avoidCooldown && nearby.Contains(cursor) && MouseButtons == MouseButtons.None)
+            {
+                Rectangle work = Screen.FromRectangle(Bounds).WorkingArea;
+                if (CursorAvoidance.TryTarget(Bounds, work, cursor, 60, out avoidTarget))
+                {
+                    avoiding = true; avoidStarted = now; avoidFrom = Location; avoidCooldown = now + 0.8;
+                }
+            }
+            // Let an immediate click reach the underlying app, even before the slide completes.
+            bool pass = enabled && (avoiding || nearby.Contains(cursor));
+            if (pass != avoidancePassThrough) { avoidancePassThrough = pass; ApplyClickThrough(); }
+            if (!avoiding) return;
+            double t = Math.Min(1, (now - avoidStarted) / 0.28);
+            double ease = 1 - Math.Pow(1 - t, 3);
+            Point pos = new Point((int)Math.Round(avoidFrom.X + (avoidTarget.X - avoidFrom.X) * ease),
+                (int)Math.Round(avoidFrom.Y + (avoidTarget.Y - avoidFrom.Y) * ease));
+            Location = pos;
+            if (t >= 1)
+            {
+                avoiding = false;
+                settings.HasPosition = true; settings.X = Left; settings.Y = Top;
+            }
         }
 
         void RenderFrame()
         {
+            if (!Native.IsWindows || !IsHandleCreated) return;
             Size sz = PixelSize;
-            if (frame == null || frame.Width != sz.Width || frame.Height != sz.Height)
+            if (surface == null || surface.Bitmap.Width != sz.Width || surface.Bitmap.Height != sz.Height)
             {
-                if (frame != null) frame.Dispose();
-                frame = new Bitmap(sz.Width, sz.Height, PixelFormat.Format32bppArgb);
+                if (surface != null) surface.Dispose();
+                surface = new LayeredSurface(sz.Width, sz.Height);
             }
-            using (Graphics g = Graphics.FromImage(frame))
+            using (Graphics g = Graphics.FromImage(surface.Bitmap))
             {
-                g.Clear(Color.Transparent);
-                g.ScaleTransform(settings.Scale, settings.Scale);
+                g.Clear(Color.Transparent); g.ScaleTransform(settings.Scale, settings.Scale);
                 scene.Draw(g);
             }
-            scene.ApplyGlitch(frame);
-            if (!Native.IsWindows || !IsHandleCreated) return;
-
-            IntPtr screenDc = Native.GetDC(IntPtr.Zero);
-            IntPtr memDc = Native.CreateCompatibleDC(screenDc);
-            IntPtr hBmp = IntPtr.Zero, old = IntPtr.Zero;
-            try
-            {
-                hBmp = frame.GetHbitmap(Color.FromArgb(0));
-                old = Native.SelectObject(memDc, hBmp);
-                Native.SIZE size = new Native.SIZE(frame.Width, frame.Height);
-                Native.POINT src = new Native.POINT(0, 0);
-                Native.POINT dst = new Native.POINT(Left, Top);
-                Native.BLENDFUNCTION blend = new Native.BLENDFUNCTION();
-                blend.BlendOp = Native.AC_SRC_OVER;
-                blend.SourceConstantAlpha = (byte)Math.Max(38, Math.Min(255, settings.Opacity * 255 / 100));
-                blend.AlphaFormat = Native.AC_SRC_ALPHA;
-                Native.UpdateLayeredWindow(Handle, screenDc, ref dst, ref size, memDc, ref src, 0, ref blend, Native.ULW_ALPHA);
-            }
-            finally
-            {
-                Native.ReleaseDC(IntPtr.Zero, screenDc);
-                if (hBmp != IntPtr.Zero) { Native.SelectObject(memDc, old); Native.DeleteObject(hBmp); }
-                Native.DeleteDC(memDc);
-            }
+            scene.ApplyGlitch(surface.Bitmap);
+            surface.Present(Handle, Location, settings.Opacity);
         }
 
         // ------------------------------------------------------------ interaction on the cat
@@ -414,6 +444,10 @@ namespace stemCAT
             menu.Items.Add(ops);
             menu.Items.Add(new ToolStripSeparator());
 
+            it = new ToolStripMenuItem("Avoid cursor (hold Shift to interact)");
+            it.Checked = settings.AvoidCursor;
+            it.Click += delegate { settings.AvoidCursor = !settings.AvoidCursor; ApplyAll(); };
+            menu.Items.Add(it);
             it = new ToolStripMenuItem("Click-through lock"); it.ShortcutKeyDisplayString = "Ctrl+Alt+L";
             it.Checked = settings.ClickThrough; it.Click += delegate { ToggleClickThrough(); };
             menu.Items.Add(it);
@@ -502,6 +536,7 @@ namespace stemCAT
         public void ApplyAll()
         {
             SyncScene();
+            avoiding = false; avoidancePassThrough = false; nextFrame = 0;
             Size = PixelSize;
             ApplyClickThrough();
             if (appIcon != null)
@@ -519,7 +554,7 @@ namespace stemCAT
         {
             if (!Native.IsWindows || !IsHandleCreated) return;
             int ex = Native.GetWindowLong(Handle, Native.GWL_EXSTYLE);
-            if (settings.ClickThrough) ex |= Native.WS_EX_TRANSPARENT; else ex &= ~Native.WS_EX_TRANSPARENT;
+            if (settings.ClickThrough || avoidancePassThrough) ex |= Native.WS_EX_TRANSPARENT; else ex &= ~Native.WS_EX_TRANSPARENT;
             Native.SetWindowLong(Handle, Native.GWL_EXSTYLE, ex);
         }
 
@@ -593,6 +628,8 @@ namespace stemCAT
                 Native.UnregisterHotKey(Handle, HK_PRIVACY);
             }
             scene.ForgetKeys();
+            if (surface != null) { surface.Dispose(); surface = null; }
+            timer.Dispose();
             tray.Visible = false;
             tray.Dispose();
             settings.Save();

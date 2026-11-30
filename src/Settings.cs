@@ -19,6 +19,7 @@ namespace stemCAT
         public float Scale = 1.0f;
         public int Opacity = 100;
         public bool ClickThrough;
+        public bool AvoidCursor = true;
         public bool Privacy;
         public bool GreenScreen;
         public bool FlipKeyboard = true;
@@ -73,6 +74,7 @@ namespace stemCAT
                 sb.AppendLine("scale=" + Scale.ToString(ci));
                 sb.AppendLine("opacity=" + Opacity.ToString(ci));
                 sb.AppendLine("clickthrough=" + (ClickThrough ? "1" : "0"));
+                sb.AppendLine("avoidcursor=" + (AvoidCursor ? "1" : "0"));
                 sb.AppendLine("privacy=" + (Privacy ? "1" : "0"));
                 sb.AppendLine("greenscreen=" + (GreenScreen ? "1" : "0"));
                 sb.AppendLine("flipkeyboard=" + (FlipKeyboard ? "1" : "0"));
@@ -116,6 +118,7 @@ namespace stemCAT
                             case "scale": s.Scale = Math.Max(0.4f, Math.Min(2.5f, float.Parse(v, ci))); break;
                             case "opacity": s.Opacity = Math.Max(15, Math.Min(100, int.Parse(v, ci))); break;
                             case "clickthrough": s.ClickThrough = v == "1"; break;
+                            case "avoidcursor": s.AvoidCursor = v == "1"; break;
                             case "privacy": s.Privacy = v == "1"; break;
                             case "greenscreen": s.GreenScreen = v == "1"; break;
                             case "flipkeyboard": s.FlipKeyboard = v == "1"; break;

@@ -7,7 +7,11 @@
 Twelve characters. Custom colours. A tiny keyboard of their own.
 Available for Windows, with an early native macOS beta. No account, subscription, or network connection is required.
 
-[**Download for Windows**](https://github.com/stemAGH/stemCAT/releases/latest/download/stemCAT.exe) · [**Mac beta**](https://github.com/stemAGH/stemCAT/releases/tag/mac-v2.1.0-beta.1) · [All releases](https://github.com/stemAGH/stemCAT/releases) · [Report an issue](https://github.com/stemAGH/stemCAT/issues)
+[**Download for Windows**](https://github.com/stemAGH/stemCAT/releases/latest/download/stemCAT.exe) · [**Mac beta**](https://github.com/stemAGH/stemCAT/releases/tag/mac-v2.2.0-beta.2) · [All releases](https://github.com/stemAGH/stemCAT/releases) · [Report an issue](https://github.com/stemAGH/stemCAT/issues)
+
+![Animated stemCAT demo: typing, moving away from the pointer, and sleeping](docs/demo.gif)
+
+*Scripted demo rendered with the Windows character engine.*
 
 ![The twelve stemCAT characters at their keyboards](docs/characters.jpg)
 
@@ -16,7 +20,7 @@ Available for Windows, with an early native macOS beta. No account, subscription
 1. Download **stemCAT.exe** using the link above. You do not need the source-code ZIP.
 2. Keep the file in a permanent folder, such as `Documents\stemCAT`.
 3. Double-click it. Your companion appears near the bottom-right corner of the screen, with an icon in the Windows system tray.
-4. Start typing or moving your mouse. Right-click the character to choose another character or open Settings.
+4. Start typing or moving your mouse. Hold **Shift** and right-click the character to choose another character or open Settings.
 
 **This is a portable app, not a setup installer.** There is no installation wizard, and the executable runs on its own. It saves preferences separately in `%APPDATA%\stemCAT\settings.ini`.
 
@@ -26,13 +30,13 @@ The executable is currently unsigned, so Windows may show an unknown-publisher o
 
 ## macOS beta
 
-[**Download the Mac beta**](https://github.com/stemAGH/stemCAT/releases/tag/mac-v2.1.0-beta.1) · [Mac beta details and limitations](macos/RELEASE.md)
+[**Download the Mac beta**](https://github.com/stemAGH/stemCAT/releases/tag/mac-v2.2.0-beta.2) · [Mac beta details and limitations](macos/RELEASE.md)
 
 The universal Mac app targets **macOS 12+**, on Apple silicon and Intel. Extract the ZIP, move `stemCAT.app` to Applications, and launch it. Use its **stemCAT menu-bar item** to choose a character, colour preset, size, opacity, or click-through mode.
 
 Choose **Enable keyboard reactions** and grant **Input Monitoring** in System Settings → Privacy & Security, then quit and reopen the app. Idle animations and local interactions work without this permission. **Control + Option + L** toggles click-through when keyboard monitoring is enabled; the menu-bar item remains available regardless.
 
-The first Mac beta reuses the existing artwork as preset animation poses. It supports all twelve characters and their colour presets, typing/mouse activity, idle/sleep/petting, dragging, resizing, opacity, and green-screen mode. Exact per-key positioning, key labels, pointer-following eyes, custom colour editing, keyboard direction, launch at login, and separate mouse-button/scroll animations remain Windows-only. The feature and shortcut tables below describe the Windows edition.
+The Mac beta reuses the existing artwork as preset animation poses. It supports all twelve characters and their colour presets, typing/mouse activity, idle/sleep/petting, dragging, resizing, opacity, and green-screen mode. Exact per-key positioning, key labels, pointer-following eyes, custom colour editing, keyboard direction, launch at login, and separate mouse-button/scroll animations remain Windows-only. The feature and shortcut tables below describe the Windows edition.
 
 **This beta is ad-hoc signed and not Apple-notarized. Gatekeeper may block it.** Developer ID signing and notarization are still required for a verified consumer release. Do not disable Gatekeeper. Real-Mac UI and permission testing is still outstanding; automated build checks are not a substitute for that testing.
 
@@ -57,6 +61,14 @@ The [Mac workflow](.github/workflows/macos.yml) exports artwork from the C# rend
 
 The companion stays above ordinary desktop windows. Drag it to a convenient spot, resize it, or enable click-through mode so mouse clicks reach the window underneath.
 
+## Stays out of your way
+
+**Avoid cursor is on by default**, for every character on Windows and macOS. Bring the pointer near the companion and it slides to a nearby clear spot within the screen's working area. Clicks pass through during the move, and a short cooldown prevents constant hopping. It stays at its new position.
+
+Hold **Shift** to pause avoidance while petting, dragging, or opening the character menu. You can disable **Avoid cursor** from the tray/menu-bar menu (or Windows Settings). Windows **Lock position** also pauses avoidance. Manual click-through remains independent; turn it off to interact with the character. If the character is too large to move clear, temporary click-through still lets clicks reach the app underneath.
+
+Windows animations use eased paw movements, slower breathing, and occasional idle glances. Rendering adapts from a 16 ms target during activity to 100 ms while daydreaming and 125 ms while sleeping, while a reusable native drawing buffer avoids allocating a bitmap every frame. Actual frame rate and CPU usage depend on your machine and character size.
+
 ## Meet the characters
 
 | Character | Style |
@@ -80,10 +92,10 @@ The three darker designs are **additional choices**; the original Cat, Hacker, a
 
 | Action | Control |
 | --- | --- |
-| Open the menu | Right-click the character or its tray icon. |
+| Open the menu | Hold Shift and right-click the character, or right-click its tray icon. |
 | Open Settings | Choose **Settings**, or double-click the tray icon. |
-| Move the character | Drag its body. Dragging farther while petting also moves it. |
-| Pet the character | Press and hold its head. |
+| Move the character | Hold Shift and drag its body. Dragging farther while petting also moves it. |
+| Pet the character | Hold Shift and press its head. |
 | Move to a corner or another monitor | Right-click → **Position**. |
 | Enable or disable click-through | **Ctrl + Alt + L**. |
 | Toggle privacy mode | **Ctrl + Alt + P**. |
@@ -107,7 +119,7 @@ If you enable startup, leave the executable in its chosen location. If you move 
 
 ## Privacy and how it works
 
-stemCAT uses Windows keyboard and mouse hooks to receive input events while you work in other apps. These events drive the paws, key lights, mouse, and animations. A transparent Windows Forms window draws the characters directly using `System.Drawing` vector shapes, at a target interval of about 33 ms per frame.
+stemCAT uses Windows keyboard and mouse hooks to receive input events while you work in other apps. These events drive the paws, key lights, mouse, and animations. A transparent Windows Forms window draws the characters directly using `System.Drawing` vector shapes, with an adaptive redraw interval based on activity.
 
 Input state and recent animation data are held in memory. **Keystrokes are not written to a log or sent to a server.** The app has no network features. Preferences, custom colours, and window position are saved locally.
 
@@ -139,12 +151,12 @@ Start-Process .\stemCAT.exe -ArgumentList '--render-test','previews' -Wait
 
 The checks cover character identity, independent palettes, head hit areas, transparency, and keyboard-state preservation. The render command creates PNGs for characters, palettes, icons, and interaction states without starting the desktop overlay.
 
-Releases are built and checked on a Windows GitHub Actions runner. Only the executable and its checksum are attached to the release; local development previews and temporary binaries are excluded from the repository.
+Releases are built and checked on a Windows GitHub Actions runner. The executable, license, and checksum are attached to the release; local development previews and temporary binaries are excluded from the repository.
 
 ## Troubleshooting
 
 - **Nothing appears:** check the tray's hidden icons. The app may already be running. Use **Position** to move it onto the current monitor.
-- **Cannot click or drag it:** press **Ctrl + Alt + L** and check whether position locking is enabled.
+- **Cannot click or drag it:** hold **Shift**, turn off click-through with **Ctrl + Alt + L**, and check whether position locking is enabled.
 - **No key-name bubbles:** check **Key pop-ups** and whether privacy mode is on.
 - **Input does not react in a particular app:** Windows privilege boundaries and some fullscreen applications can affect input hooks or overlays. Check behaviour with a normal desktop application first.
 - **After an update:** quit the running app, replace the old executable, then launch the new one. Preferences stay in the AppData folder.
@@ -164,3 +176,8 @@ Enjoy having a little company on your desktop? Optional sponsorship helps suppor
 stemCAT is free to download and use. Sponsorship is entirely optional and is not required to access the app.
 
 You can also help by starring this repository, reporting bugs or sharing stemCAT with someone who would enjoy it.
+
+
+## License
+
+Copyright (c) 2026 stemAGH. Licensed under the [GNU General Public License version 3 only](LICENSE) (`GPL-3.0-only`). Distributed modified versions must comply with that license, including its corresponding-source requirements. Release source is available from the source archives on each release page; build instructions are above.

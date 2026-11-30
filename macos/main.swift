@@ -53,6 +53,24 @@ func frames(at url: URL) throws -> [NSImage] {
     return result
 }
 
+func avoidanceTarget(bounds: NSRect, work: NSRect, cursor: NSPoint, gap: CGFloat = 60) -> NSPoint? {
+    guard bounds.width <= work.width, bounds.height <= work.height else { return nil }
+    let candidates = [NSPoint(x: cursor.x - bounds.width - gap, y: bounds.minY),
+                      NSPoint(x: cursor.x + gap, y: bounds.minY),
+                      NSPoint(x: bounds.minX, y: cursor.y - bounds.height - gap),
+                      NSPoint(x: bounds.minX, y: cursor.y + gap)]
+    var target: NSPoint?; var best = CGFloat.greatestFiniteMagnitude
+    for candidate in candidates {
+        let p = NSPoint(x: max(work.minX, min(work.maxX - bounds.width, candidate.x)),
+                        y: max(work.minY, min(work.maxY - bounds.height, candidate.y)))
+        let safe = NSRect(origin: p, size: bounds.size).insetBy(dx: -gap/2, dy: -gap/2)
+        if safe.contains(cursor) { continue }
+        let distance = pow(p.x - bounds.minX, 2) + pow(p.y - bounds.minY, 2)
+        if distance < best { best = distance; target = p }
+    }
+    return target == bounds.origin ? nil : target
+}
+
 final class CompanionPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
@@ -96,11 +114,18 @@ final class CompanionView: NSView {
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let defaults = UserDefaults.standard
     var characters: [Character] = []
     var selected = 0
     var palette = 0
+    var avoidCursor = true
+    var clickThrough = false
+    var menuOpen = false
+    var avoidFrom: NSPoint?
+    var avoidTo = NSPoint.zero
+    var avoidBegan = 0.0
+    var avoidCooldown = 0.0
     var scale = 1.0
     var activity = Activity(lastInput: ProcessInfo.processInfo.systemUptime)
     var panel: CompanionPanel!
@@ -119,6 +144,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         do { characters = try readCharacters(resources) }
         catch { showError(error); NSApp.terminate(nil); return }
+        if defaults.object(forKey: "avoidCursor") != nil { avoidCursor = defaults.bool(forKey: "avoidCursor") }
         selected = characters.firstIndex { $0.id == defaults.string(forKey: "character") } ?? 0
         palette = max(0, min(defaults.integer(forKey: "palette"), characters[selected].palettes.count - 1))
         let savedScale = defaults.double(forKey: "scale")
@@ -151,7 +177,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.activity.mouseUntil = now + 0.35
         }
         installKeyboardMonitor()
-        timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 15, repeats: true) { [weak self] _ in self?.tick() }
+        timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in self?.tick() }
     }
     func showError(_ error: Error) {
         let alert = NSAlert(); alert.messageText = "stemCAT"; alert.informativeText = error.localizedDescription; alert.runModal()
@@ -165,12 +191,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     func tick() {
         let now = ProcessInfo.processInfo.systemUptime
+        updateAvoidance(now)
         let index = activity.pose(now: now) * 8 + Int(now * 3.75) % 8
         if view.frameIndex != index { view.frameIndex = index; view.needsDisplay = true }
         if tap == nil && now - lastPermissionAttempt > 3 {
             lastPermissionAttempt = now; installKeyboardMonitor()
         }
     }
+    func updateAvoidance(_ now: Double) {
+        let cursor = NSEvent.mouseLocation
+        let enabled = avoidCursor && !menuOpen && view.press == nil && !NSEvent.modifierFlags.contains(.shift)
+        let nearby = panel.frame.insetBy(dx: -24, dy: -24).contains(cursor)
+        if !enabled { avoidFrom = nil }
+        if enabled && avoidFrom == nil && now >= avoidCooldown && nearby && NSEvent.pressedMouseButtons == 0 {
+            let screen = panel.screen ?? NSScreen.main
+            if let work = screen?.visibleFrame, let target = avoidanceTarget(bounds: panel.frame, work: work, cursor: cursor) {
+                avoidFrom = panel.frame.origin; avoidTo = target; avoidBegan = now; avoidCooldown = now + 0.8
+            }
+        }
+        panel.ignoresMouseEvents = clickThrough || (enabled && (nearby || avoidFrom != nil))
+        if let from = avoidFrom {
+            let t = min(1, (now - avoidBegan) / 0.28), ease = 1 - pow(1 - t, 3)
+            panel.setFrameOrigin(NSPoint(x: from.x + (avoidTo.x - from.x) * ease, y: from.y + (avoidTo.y - from.y) * ease))
+            if t >= 1 { avoidFrom = nil; savePosition() }
+        }
+    }
+    func menuWillOpen(_ menu: NSMenu) { menuOpen = true; avoidFrom = nil }
+    func menuDidClose(_ menu: NSMenu) { menuOpen = false }
+    @objc func toggleAvoidance(_ sender: Any?) {
+        avoidCursor.toggle(); defaults.set(avoidCursor, forKey: "avoidCursor")
+        updateAvoidance(ProcessInfo.processInfo.systemUptime); refreshMenu()
+    }
+
     func installKeyboardMonitor() {
         guard tap == nil, CGPreflightListenEventAccess() else { return }
         let mask = CGEventMask(1) << CGEventType.keyDown.rawValue
@@ -200,7 +252,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.target = self; item.tag = tag; return item
     }
     func makeMenu() -> NSMenu {
-        let menu = NSMenu()
+        let menu = NSMenu(); menu.delegate = self
         let title = item("stemCAT · macOS beta", nil); title.isEnabled = false; menu.addItem(title)
         menu.addItem(.separator())
         let characterMenu = NSMenu()
@@ -222,8 +274,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for value in [40,60,80,100] { opacityMenu.addItem(item("\(value)%", #selector(setOpacity(_:)), tag: value)) }
         let opacity = item("Opacity", nil); opacity.submenu = opacityMenu; menu.addItem(opacity)
         menu.addItem(item("Move to bottom right", #selector(moveToCorner(_:))))
+        let avoid = item("Avoid cursor (hold Shift to interact)", #selector(toggleAvoidance(_:)))
+        avoid.state = avoidCursor ? .on : .off; menu.addItem(avoid)
         let click = item("Click-through (Control + Option + L)", #selector(toggleClickThrough(_:)))
-        click.state = panel.ignoresMouseEvents ? .on : .off; menu.addItem(click)
+        click.state = clickThrough ? .on : .off; menu.addItem(click)
         let green = item("Green-screen background", #selector(toggleGreen(_:)))
         green.state = view.green ? .on : .off; menu.addItem(green)
         menu.addItem(.separator())
@@ -247,7 +301,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.setFrameOrigin(NSPoint(x: f.maxX - panel.frame.width - 20, y: f.minY + 15)); if sender != nil { savePosition() }
     }
     func savePosition() { guard panel != nil else { return }; defaults.set(panel.frame.minX, forKey: "x"); defaults.set(panel.frame.minY, forKey: "y") }
-    @objc func toggleClickThrough(_ sender: Any?) { panel.ignoresMouseEvents.toggle(); refreshMenu() }
+    @objc func toggleClickThrough(_ sender: Any?) { clickThrough.toggle(); updateAvoidance(ProcessInfo.processInfo.systemUptime); refreshMenu() }
     @objc func toggleGreen(_ sender: Any?) { view.green.toggle(); defaults.set(view.green, forKey: "green"); view.needsDisplay = true; refreshMenu() }
     @objc func requestKeyboard(_ sender: Any?) {
         if !CGPreflightListenEventAccess() {
@@ -260,7 +314,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     @objc func about(_ sender: Any?) {
         let alert = NSAlert(); alert.messageText = "stemCAT for macOS · beta"
-        alert.informativeText = "Twelve companions and their colour presets. Drag to move; hold the head to pet.\n\nThis beta uses preset animation poses. Exact key positioning, pointer-following eyes, custom colour editing, keyboard flipping, and launch at login are Windows-only for now. No key labels are shown.\n\nNo network features or keystroke logs. Built for Intel and Apple silicon."
+        alert.informativeText = "Twelve companions and their colour presets. Hold Shift to approach and interact while Avoid cursor is enabled. Drag to move; hold the head to pet.\n\nThis beta uses preset animation poses. Exact key positioning, pointer-following eyes, custom colour editing, keyboard flipping, and launch at login are Windows-only for now. No key labels are shown.\n\nNo network features or keystroke logs. Built for Intel and Apple silicon."
         alert.runModal()
     }
     @objc func quit(_ sender: Any?) { NSApp.terminate(nil) }
@@ -287,7 +341,14 @@ func selfTest() throws {
     precondition(a.pose(now: 51) == 0)
     a.petting = true; precondition(a.pose(now: 52) == 7)
     a.petting = false; a.mouseUntil = 53; precondition(a.pose(now: 52) == 4)
-    print("Catalog, all palette atlases, and activity-state checks passed.")
+    let work = NSRect(x: -1920, y: -200, width: 1920, height: 1080)
+    let bounds = NSRect(x: -350, y: -170, width: 320, height: 240)
+    let pointer = NSPoint(x: -180, y: -70)
+    guard let target = avoidanceTarget(bounds: bounds, work: work, cursor: pointer) else { fatalError("No avoidance destination") }
+    precondition(work.contains(NSRect(origin: target, size: bounds.size)))
+    precondition(!NSRect(origin: target, size: bounds.size).insetBy(dx: -30, dy: -30).contains(pointer))
+    precondition(avoidanceTarget(bounds: work, work: work, cursor: NSPoint(x: -900, y: 300)) == nil)
+    print("Catalog, palette atlases, activity-state and cursor-avoidance checks passed.")
 }
 
 if CommandLine.arguments.contains("--self-test") {

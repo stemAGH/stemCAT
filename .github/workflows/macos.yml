@@ -54,12 +54,12 @@ jobs:
           RELEASE_COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
-          tag=mac-v2.1.0-beta.1
+          tag=mac-v2.2.0-beta.2
           if gh release view "$tag" >/dev/null 2>&1; then
             echo 'This beta is already published; increment its tag before publishing another.' >&2
             exit 1
           fi
           gh release create "$tag" dist/stemCAT-macOS-universal.zip dist/SHA256SUMS-macOS.txt \
-            --target "$RELEASE_COMMIT" --title 'stemCAT for macOS 2.1 beta 1' \
+            --target "$RELEASE_COMMIT" --title 'stemCAT for macOS 2.2 beta 2' \
             --notes-file macos/RELEASE.md --prerelease --draft
           gh release edit "$tag" --draft=false --prerelease --latest=false

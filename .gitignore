@@ -20,3 +20,6 @@
 !macos/*.md
 !tools/
 !tools/*.cs
+
+!LICENSE
+!docs/*.gif

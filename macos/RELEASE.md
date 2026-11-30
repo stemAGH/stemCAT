@@ -11,3 +11,9 @@ The beta uses pre-rendered poses from the Windows artwork. It does not yet offer
 **Distribution status:** ad-hoc signed, not signed with an Apple Developer ID or notarized. macOS Gatekeeper may block downloaded builds. This is a testing build, not a verified Mac installer; do not disable Gatekeeper. A Developer ID and notarization are still needed for normal consumer distribution.
 
 Build checks verify both architectures, code-signature integrity, every character/palette atlas, and activity-state logic. Real-Mac testing of the overlay, permissions, multiple displays, and input hooks is still needed.
+
+## New in beta 2
+
+All characters now move away from nearby pointers. Hold Shift to pet, drag, or open the character menu, or switch off Avoid cursor in the menu bar. Click-through remains available independently.
+
+Licensed under GPL-3.0-only. The license is included in the app bundle and the repository. Corresponding source is available in this release's source archives; see the README for build instructions.
